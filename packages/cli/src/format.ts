@@ -70,6 +70,9 @@ export function taskJson(c: Committed, t: Task) {
     critical: s.critical,
     progress: s.progress,
     after: t.after.map((d) => formatDep(d, c.project)),
+    /** What fixed the dates: "links" (see drivers), "constraint", "project-start", "manual" or "rollup". */
+    datesSetBy: s.reason,
+    drivers: s.drivers,
     constraint: t.constraint.type === "ASAP" ? null : `${t.constraint.type}${t.constraint.date !== undefined ? ` ${formatDateTime(t.constraint.date)}` : ""}`,
     deadline: t.deadline !== undefined ? formatDateTime(t.deadline) : null,
     assign: t.assign.map((a) => ({ resource: a.resource, units: a.units })),

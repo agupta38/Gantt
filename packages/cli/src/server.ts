@@ -1,7 +1,7 @@
 import { existsSync, watch } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { ServerWebSocket } from "bun";
-import { EditError, validateText } from "@simplegantt/core";
+import { EditError, EXPORT_FORMATS, exportPlan, importPlan, validateText, type ExportFormat } from "@simplegantt/core";
 import ui from "../../ui/index.html";
 import { acceptedPath, readText, saveAccepted, writeAtomic } from "./files";
 
@@ -23,7 +23,12 @@ export function serve({ file, port }: ServeOptions) {
   const sockets = new Set<ServerWebSocket<unknown>>();
   let last = "";
   const broadcast = () => {
-    const s = JSON.stringify(state());
+    let s: string;
+    try {
+      s = JSON.stringify(state());
+    } catch {
+      return; // the file is mid-replace or gone; the next change event will catch up
+    }
     if (s === last) return;
     last = s;
     for (const ws of sockets) ws.send(s);
@@ -71,6 +76,49 @@ export function serve({ file, port }: ServeOptions) {
           saveAccepted(file, text);
           broadcast();
           return Response.json(state());
+        }),
+      },
+      "/api/export": {
+        GET: (req) => {
+          const format = (new URL(req.url).searchParams.get("format") ?? "mspdi") as ExportFormat;
+          if (!EXPORT_FORMATS.some((f) => f.id === format)) return Response.json({ error: `unknown format "${format}"` }, { status: 400 });
+          let c;
+          try {
+            c = validateText(readText(file));
+          } catch (e) {
+            return Response.json({ error: `the plan has errors: ${(e as Error).message}` }, { status: 422 });
+          }
+          const r = exportPlan(c, format);
+          return new Response(r.data as BodyInit, {
+            headers: {
+              "content-type": r.mime,
+              "content-disposition": `attachment; filename="${r.filename}"`,
+              "x-sgantt-warnings": encodeURIComponent(JSON.stringify(r.warnings)),
+            },
+          });
+        },
+      },
+      "/api/import": {
+        // Body: the file's bytes; X-Filename: its name. The result replaces the plan as a pending proposal.
+        POST: guarded(async (req) => {
+          const name = decodeURIComponent(req.headers.get("x-filename") ?? "import");
+          const bytes = new Uint8Array(await req.arrayBuffer());
+          const current = readText(file);
+          let base;
+          try {
+            base = validateText(current);
+          } catch {
+            base = undefined;
+          }
+          let r;
+          try {
+            r = importPlan(name, bytes, { base });
+          } catch (e) {
+            return Response.json({ error: (e as Error).message, diagnostics: (e as EditError).diagnostics ?? [] }, { status: 422 });
+          }
+          writeAtomic(file, r.text, current);
+          broadcast();
+          return Response.json({ ...state(), warnings: r.warnings, format: r.format, flavor: r.flavor, tasks: r.committed.project.tasks.length });
         }),
       },
       "/api/reject": {

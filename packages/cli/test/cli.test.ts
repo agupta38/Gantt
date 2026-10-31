@@ -108,4 +108,36 @@ describe("sgantt", () => {
   test("agent guide", () => {
     expect(sg("agent-guide").out).toContain("# SimpleGantt — guide for agents");
   });
+
+  test("export writes each format; import reads it back", () => {
+    sg("add", "Design", "-d", "3d");
+    sg("add", "Build", "-d", "2d", "--after", "design.SS+1d");
+    const r = sgJson("export", "--format", "mspdi");
+    expect(r).toMatchObject({ ok: true, format: "mspdi" });
+    expect(readFileSync(r.file, "utf8")).toContain("<Project xmlns");
+    expect(sgJson("export", "-o", "out.xlsx").format).toBe("xlsx"); // format from the extension
+    expect(sg("export", "--format", "jira-csv", "-o", "-").out).toContain("Work item ID");
+
+    const imp = sgJson("import", "plan.xml", "-o", "copy.gantt.yaml");
+    expect(imp).toMatchObject({ ok: true, format: "mspdi" });
+    const copy = readFileSync(join(dir, "copy.gantt.yaml"), "utf8");
+    expect(copy).toContain("after: design.SS+1d");
+    expect(sg("import", "plan.xml", "-o", "copy.gantt.yaml").err).toContain("already exists");
+  });
+
+  test("import --replace makes a pending proposal", () => {
+    sg("add", "Design", "-d", "3d");
+    sg("accept");
+    writeFileSync(join(dir, "jira.csv"), "Summary,Issue id,Issue Type,Start date,Due date\nDesign,1,Task,2026-11-02,2026-11-06\nShip,2,Task,2026-11-09,2026-11-09\n");
+    expect(sg("import", "jira.csv", "--replace").code).toBe(0);
+    expect(read()).toContain("id: design"); // kept the existing id
+    expect(sg("diff").out).toContain("1 added");
+  });
+
+  test("import explains unreadable files", () => {
+    writeFileSync(join(dir, "plan.mpp"), "binary");
+    const r = sg("import", "plan.mpp");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Save As › XML");
+  });
 });

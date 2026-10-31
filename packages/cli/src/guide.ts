@@ -17,7 +17,9 @@ the critical path are computed by \`sgantt\`; never write computed dates into th
 
 ## Reading
   sgantt show                      overview: dates, critical path, pending changes
-  sgantt show <id>                 one task: dates, slack, links, assignments
+  sgantt show <id>                 one task: dates, slack, links, assignments, and what
+                                   drives its dates ("driven by" = the predecessors that
+                                   set them; to pull a task earlier, shorten or re-link those)
   sgantt list [--critical] [--late] [--resource <id>] [--under <id>]
   sgantt check                     errors and warnings (deadlines, overallocation)
   sgantt diff                      changes since the last accepted version
@@ -33,6 +35,17 @@ the critical path are computed by \`sgantt\`; never write computed dates into th
   sgantt unlink <from> <to>
   sgantt move <id> [--parent <id> | --root] [--before <id> | --after <id>]
   sgantt rm <id> [--recursive]
+
+## Import and export
+  sgantt export --list             formats and which apps take them
+  sgantt export --format mspdi     MS Project XML: MS Project, Smartsheet, Primavera P6,
+                                   ProjectLibre, GanttProject (keeps calendars and links)
+  sgantt export --format jira-csv|asana-csv|teamgantt-csv|wrike-xlsx|xlsx|csv|ics|json [-o file]
+  sgantt import <file>             .xml (MS Project) or CSV/Excel from MS Project, Jira, Asana,
+                                   Wrike, TeamGantt, Smartsheet…; creates <name>.gantt.yaml
+  sgantt import <file> --replace   replace the current plan as a proposal for the user to review
+- Binary .mpp can't be read: ask the user to save it from MS Project as XML.
+- Report the notes printed by export/import; they say what a format can't carry.
 
 ## Syntax
 - Durations: 4h, 5d, 2w, 1.5d; elapsed (around the clock): 3ed. 1d = 8h by default.

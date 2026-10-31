@@ -70,4 +70,34 @@ describe("sgantt open server", () => {
     expect(r.status).toBe(200);
     expect(await r.text()).toContain("<title>SimpleGantt</title>");
   });
+
+  test("exports a download with warnings", async () => {
+    const r = await fetch(`${base}/api/export?format=jira-csv`);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-disposition")).toBe('attachment; filename="t-jira.csv"');
+    expect(await r.text()).toContain("Work item ID");
+    expect(JSON.parse(decodeURIComponent(r.headers.get("x-sgantt-warnings")!))).toBeArray();
+    expect((await fetch(`${base}/api/export?format=nope`)).status).toBe(400);
+  });
+
+  test("imports a file as a pending proposal; reject restores", async () => {
+    const before = readFileSync(file, "utf8");
+    const csv = "Name,Start,Finish,Predecessors\nDesign,2026-11-02,2026-11-04,\nBuild,2026-11-05,2026-11-10,1\n";
+    const r = await fetch(`${base}/api/import`, { method: "POST", headers: { "x-filename": "plan.csv" }, body: csv });
+    expect(r.status).toBe(200);
+    const s = await r.json();
+    expect(s.tasks).toBe(2);
+    expect(s.accepted).toBe(before); // not accepted: shows as a proposal
+    expect(readFileSync(file, "utf8")).toContain("after: design");
+    const bad = await fetch(`${base}/api/import`, { method: "POST", headers: { "x-filename": "plan.mpp" }, body: "x" });
+    expect(bad.status).toBe(422);
+    expect((await bad.json()).error).toContain("Save As");
+    await post("/api/reject", {});
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+
+  test("import refuses other origins", async () => {
+    const r = await fetch(`${base}/api/import`, { method: "POST", headers: { "x-filename": "a.csv", origin: "https://evil.example" }, body: "Name\nA\n" });
+    expect(r.status).toBe(403);
+  });
 });

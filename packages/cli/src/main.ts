@@ -1,13 +1,16 @@
 #!/usr/bin/env bun
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { Command, Option } from "commander";
 import {
   diffVersions,
   EditError,
+  EXPORT_FORMATS,
+  exportPlan,
   formatDate,
   formatDateTime,
   formatDep,
+  importPlan,
   loadProject,
   ProjectEditor,
   resourceLoad,
@@ -18,6 +21,7 @@ import {
   type Committed,
   type DepType,
   type Diagnostic,
+  type ExportFormat,
   type TaskFields,
 } from "@simplegantt/core";
 import { acceptedPath, baseline, CliError, readText, resolveFile, saveAccepted, writeAtomic } from "./files";
@@ -366,6 +370,8 @@ function showTask(c: Committed & { file: string }, id: string) {
     ["progress", `${s.progress}%`],
   ];
   if (t.after.length) rows.push(["after", t.after.map((d) => formatDep(d, c.project)).join(", ")]);
+  if (s.reason === "links") rows.push(["driven by", s.drivers.join(", ")]);
+  else rows.push(["dates set by", { constraint: `its constraint (${t.constraint.type})`, "project-start": "the project start", manual: "manual dates", rollup: "its subtasks" }[s.reason]]);
   if (successors.length) rows.push(["successors", successors.join(", ")]);
   if (subtasks.length) rows.push(["subtasks", subtasks.join(", ")]);
   if (t.constraint.type !== "ASAP") rows.push(["constraint", taskJson(c, t).constraint!]);
@@ -374,7 +380,7 @@ function showTask(c: Committed & { file: string }, id: string) {
   if (t.notes) rows.push(["notes", t.notes]);
   const f = flags(t, s);
   out(`${t.id}  ${t.name}${t.parent ? `  (in ${t.parent})` : ""}${f.length ? `  [${f.join(", ")}]` : ""}`);
-  for (const [k, v] of rows) out(`  ${k.padEnd(11)}${v}`);
+  for (const [k, v] of rows) out(`  ${k.padEnd(13)}${v}`);
 }
 
 program
@@ -490,6 +496,74 @@ program
       writeAtomic(file, accepted, current);
       if (globals.json) json({ ok: true, changed: true });
       else out("✓ restored the accepted plan");
+    }),
+  );
+
+program
+  .command("export")
+  .description("export the plan for MS Project, Smartsheet, Jira, Asana, Wrike, TeamGantt, Excel, calendars…")
+  .addOption(new Option("--format <format>", "file format (default: from -o's extension, else mspdi)").choices(EXPORT_FORMATS.map((f) => f.id)))
+  .option("-o, --output <file>", "where to write (default: <project-name>.<ext> here; - for stdout)")
+  .option("--list", "list the formats and which apps take them")
+  .action(
+    run((o: { format?: ExportFormat; output?: string; list?: boolean }) => {
+      if (o.list) {
+        if (globals.json) return json(EXPORT_FORMATS);
+        return out(table(["format", "file", "for"], EXPORT_FORMATS.map((f) => [f.id, `.${f.ext}`, f.apps])));
+      }
+      const c = openProject();
+      const fromExt = o.output && o.output !== "-" ? EXPORT_FORMATS.find((f) => o.output!.toLowerCase().endsWith(`.${f.ext}`))?.id : undefined;
+      const format = o.format ?? fromExt ?? "mspdi";
+      const r = exportPlan(c, format);
+      if (o.output === "-") {
+        process.stdout.write(r.data);
+        for (const w of r.warnings) process.stderr.write(`warning: ${w}\n`);
+        return;
+      }
+      const target = resolve(o.output ?? r.filename);
+      writeFileSync(target, r.data);
+      if (globals.json) return json({ ok: true, file: target, format, warnings: r.warnings });
+      out(`✓ wrote ${basename(target)} (${EXPORT_FORMATS.find((f) => f.id === format)!.label}; for ${EXPORT_FORMATS.find((f) => f.id === format)!.apps})`);
+      for (const w of r.warnings) out(`  note: ${w}`);
+    }),
+  );
+
+program
+  .command("import")
+  .description("import MS Project XML, or CSV/Excel from MS Project, Jira, Asana, Wrike, TeamGantt, Smartsheet, monday.com…")
+  .argument("<file>", "file to import (.xml, .csv, .xlsx)")
+  .option("-o, --output <file>", "new project file to create (default: <file name>.gantt.yaml here)")
+  .option("--replace", "replace the current plan instead; shows as a proposal to accept or reject")
+  .option("--name <name>", "project name (default: from the file)")
+  .option("--force", "overwrite the output file if it exists")
+  .action(
+    run((input: string, o: { output?: string; replace?: boolean; name?: string; force?: boolean }) => {
+      if (!existsSync(input)) throw new CliError(`no such file: ${input}`);
+      const bytes = new Uint8Array(readFileSync(input));
+      const current = o.replace ? resolveFile(globals.file) : undefined;
+      const base = current ? tryValidate(readText(current)) ?? undefined : undefined;
+      let r;
+      try {
+        r = importPlan(basename(input), bytes, { name: o.name, base });
+      } catch (e) {
+        if (e instanceof EditError) throw e;
+        throw new CliError((e as Error).message);
+      }
+      const what = `${r.committed.project.tasks.length} tasks from ${basename(input)} (${r.flavor && r.flavor !== "generic" ? `${r.flavor} ` : ""}${r.format})`;
+      if (current) {
+        writeAtomic(current, r.text, readText(current));
+        if (globals.json) return json({ ok: true, file: current, format: r.format, flavor: r.flavor, warnings: r.warnings });
+        out(`✓ replaced ${basename(current)} with ${what}`);
+        out("  pending: review with `sgantt diff` or `sgantt open`, then accept or reject");
+      } else {
+        const target = resolve(o.output ?? `${slugify(o.name ?? basename(input).replace(/\.[^.]+$/, ""))}.gantt.yaml`);
+        if (existsSync(target) && !o.force) throw new CliError(`${basename(target)} already exists (use --force, -o <file>, or --replace to import into the current plan)`);
+        writeAtomic(target, r.text);
+        saveAccepted(target, r.text);
+        if (globals.json) return json({ ok: true, file: target, format: r.format, flavor: r.flavor, warnings: r.warnings });
+        out(`✓ created ${basename(target)} with ${what}`);
+      }
+      for (const w of r.warnings) out(`  note: ${w}`);
     }),
   );
 
