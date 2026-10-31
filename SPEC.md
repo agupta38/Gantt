@@ -149,6 +149,9 @@ sgantt agent-guide                               # prints the usage guide an age
 - Command palette (⌘K) for everything; shortcuts shown in it.
 - Resource view: per-person load heatmap, overallocations highlighted.
 - Proposal banner with Accept / Reject; changed bars highlighted.
+- Dependencies (built): drag dot→bar to link (drop on a bar = its start; on a dot = that end), click an arrow to edit type/lag or remove it. SVAR's free build only has click-then-click linking and an icon-less delete button, so this layer is ours.
+- Task path (built, after MS Project 2013+): selecting a task highlights its driving chain, predecessors and successors; the engine reports each task's driving predecessors (`drivers`) and what fixed its date (`reason`).
+- Details drawer (built): why this date, waiting on / blocks with status and inline type/lag edits, slip budget (free vs total slack), remove pin.
 - Undo/redo for UI edits. Light/dark themes. Live reload from file.
 
 ## Design language
@@ -168,21 +171,25 @@ Sources: linear.app/now/how-we-redesigned-the-linear-ui (LCH theme generation, e
 
 ## Import / export
 
-| Format | Direction | Notes |
-|---|---|---|
-| **MSPDI XML** | import + export | Primary interchange. MS Project 2002+ reads/writes it; Smartsheet imports `.xml`/`.mspdi`; ProjectLibre and MPXJ-based tools read it. |
-| Jira CSV | export | Summary, Work item ID, Parent, Due date, link columns (Jira Cloud maps link types like "blocks" at import). |
-| Jira | import | CSV, or REST API with a token from env. |
-| Asana CSV | export | Asana's newer CSV importer handles dependencies. |
-| CSV / XLSX | import + export | Generic; import has column mapping. |
-| ICS | export | Milestones/deadlines to calendars. |
-| PDF / PNG | export | Rendered chart. |
-| JSON | export | Full computed schedule. |
-| Primavera P6 XML / XER | later | If needed. |
-| ~~MPX~~ | — | Dropped: current MS Project can't open or save MPX. |
-| ~~MPP~~ | — | Impossible to write: proprietary; even MPXJ is read-only. |
+Built (`packages/core/src/interchange`, `sgantt export|import`, UI Export menu and drag-and-drop):
 
-**Testing exports:** golden-file tests, plus round-trip validation by reading our MSPDI output with MPXJ (Java, dev/CI only — never shipped).
+| Format | Export | Import | Notes |
+|---|---|---|---|
+| **MSPDI XML** | ✓ | ✓ | Primary interchange: MS Project 2002+, Smartsheet, Primavera P6, ProjectLibre, GanttProject. Keeps calendars (both exception formats), all link types and lags, constraints, deadlines, manual tasks, resources, assignments, % complete. Element order follows the schema (unit-tested). |
+| Generic CSV / XLSX | ✓ | ✓ | Our columns round-trip ids and links; import also reads MS Project's own CSV/Excel export (row-number predecessors like `3SS+2 days`, outline levels, US dates). |
+| Jira CSV | ✓ | ✓ | Epic › Task › Sub-task via Work item ID + Parent; repeated "Blocks" columns; reads Jira's native export (Issue key/id, Parent id, outward/inward Blocks). |
+| Asana CSV | ✓ | ✓ | Top-level phases → sections; subtasks and blocked-by by name (warns on commas/duplicates). |
+| TeamGantt CSV | ✓ | ✓ | WBS method, project row as `1`, predecessors by WBS. |
+| Wrike XLSX | ✓ | ✓ | key / parent task / depends on (`5FS+3d`). |
+| ICS | ✓ | — | Milestones, deadlines, top-level phases. |
+| JSON | ✓ | — | Computed schedule incl. drivers. |
+| Jira REST | — | later | Needs a token; CSV covers it for now. |
+| Primavera XER / PMXML | — | later | P6 imports MSPDI. |
+| ~~MPX~~ / ~~MPP~~ | — | — | MPX unsupported by current MS Project; MPP unwritable (MPXJ is read-only). Import explains how to save as XML. |
+
+Spreadsheets carry no calendar: exports warn when the plan has holidays/custom hours; imports into an open plan keep its calendar, name and task ids (matched by name), and land as a proposal.
+
+**Verification:** golden/round-trip tests for every format; imports of real MS Project 2019 files from MPXJ's test data; `scripts/verify-mspdi.sh` reads our XML with MPXJ and reschedules it with MPXJ's `MicrosoftScheduler`: 28/28 tasks identical on the example plan (validates the file and our engine's MS Project semantics). XLSX validated with openpyxl and macOS QuickLook; ICS with the `icalendar` library.
 
 ## Not in v1
 

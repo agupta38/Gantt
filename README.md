@@ -23,6 +23,37 @@ cd example
 
 Start your own plan with `sgantt init "My project"`, then `sgantt add "Design" -d 5d`, and so on.
 
+## Working in the UI
+
+- **Grid:** select a row, then `Enter`/`F2` to edit the cell, type to replace it, `←`/`→` to pick the column, `Esc` to cancel. `Tab`/`⇧Tab` indent/outdent, `⌥↑`/`⌥↓` move.
+- **Dependencies:** drag from a bar's start/end dot onto another bar (drop on the bar for its start, or on its dot). Click any arrow to change its type (`1`–`4`), lag (`L`), or remove it (`⌫`).
+- **Details drawer:** select a task to see *why* it starts when it does (driving predecessor, constraint, or project start), what it waits on, what it blocks, and how much it can slip. A dragged bar pins a "start no earlier than" date; **Remove pin** hands control back to dependencies.
+- **Task path:** the selected task's driving chain, predecessors and successors are highlighted on the chart (`P` toggles).
+
+## Import and export
+
+| Format | `--format` | Goes to |
+|---|---|---|
+| Microsoft Project XML | `mspdi` | MS Project, Smartsheet, Primavera P6, ProjectLibre, GanttProject |
+| Excel | `xlsx` | Excel, monday.com, Smartsheet, ClickUp, Google Sheets |
+| CSV | `csv` | ClickUp, monday.com, Notion, Airtable, any spreadsheet |
+| Jira CSV | `jira-csv` | Jira Cloud / Data Center CSV importer (Epic › Task › Sub-task, "Blocks" links) |
+| Asana CSV | `asana-csv` | Asana CSV importer (sections, subtasks, blocked-by) |
+| TeamGantt CSV | `teamgantt-csv` | TeamGantt WBS import |
+| Wrike Excel | `wrike-xlsx` | Wrike Excel import (`depends on` codes like `5FS+3d`) |
+| iCalendar | `ics` | Milestones, deadlines and phases in any calendar |
+| JSON | `json` | The computed schedule, for scripts and agents |
+
+```sh
+sgantt export --format mspdi          # or -o plan.xlsx (format from the extension)
+sgantt import plan.xml                # MS Project XML, or CSV/Excel from MS Project, Jira, Asana, Wrike, TeamGantt…
+sgantt import tickets.csv --replace   # into the current plan, as a proposal to accept or reject
+```
+
+In the UI: **Export** in the top bar, or drop a file anywhere to import it. Imports into an open plan keep its task ids (matched by name), calendar and name, and arrive as a proposal. MS Project's binary `.mpp` can't be read by any open tool; save it as XML first.
+
+`scripts/verify-mspdi.sh [plan.gantt.yaml]` checks our MS Project XML with [MPXJ](https://www.mpxj.org) (the reader behind ProjectLibre and GanttProject): it must read the file, and MPXJ's MS Project scheduler must reproduce our dates. It downloads a JRE and MPXJ into `~/.cache` on first run.
+
 ## Layout
 
 | Path | What |
