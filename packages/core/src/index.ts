@@ -7,3 +7,4 @@ export { schedule, type Schedule, type TaskSchedule } from "./schedule";
 export { formatDate, formatDateTime, parseDateTime, type Minute } from "./time";
 export { diffVersions, summarizeDiff, type ProjectDiff, type TaskChange, type Version } from "./diff";
 export { EditError, ProjectEditor, slugify, validateText, type Committed, type TaskFields } from "./edit";
+export * from "./interchange";

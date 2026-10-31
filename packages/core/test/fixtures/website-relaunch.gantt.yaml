@@ -1,0 +1,50 @@
+# Example SimpleGantt plan.
+# Try: sgantt show · sgantt list --critical · sgantt check · sgantt open
+# Or edit it with an agent: have it run `sgantt agent-guide` first.
+project:
+  name: Website relaunch
+  start: 2026-10-19
+
+calendars:
+  standard:
+    hours: [ "09:00-13:00", "14:00-18:00" ]
+    holidays: [ 2026-11-26, 2026-11-27, 2026-12-24..2026-12-31 ] # Thanksgiving, year end
+
+resources:
+  maya: { name: Maya Chen } # design lead
+  omar: { name: Omar Haddad } # backend
+  jules: { name: Jules Park } # frontend
+  sam: { name: Sam Rivera, max: 50% } # QA, part-time
+
+tasks:
+  - { id: discovery, name: Discovery }
+  - { id: kickoff, name: Kickoff workshop, parent: discovery, duration: 1d, progress: 100, assign: [ maya, omar ] }
+  - { id: audit, name: Content audit, parent: discovery, after: kickoff, constraint: SNET 2026-10-31, assign: [ jules ] }
+  - { id: easy, name: easy, parent: audit, duration: 1d }
+  - { id: interviews, name: Stakeholder interviews, parent: discovery, duration: 3d, after: kickoff, constraint: SNET 2026-10-21, progress: 100, assign: [ maya ] }
+  - { id: brief, name: Project brief, parent: discovery, duration: 2d, after: [ interviews, audit ], progress: 50, assign: [ maya ] }
+  - { id: brief-ok, name: Brief signed off, parent: discovery, milestone: true, after: brief }
+
+  - { id: design, name: Design }
+  - { id: ia, name: Information architecture, parent: design, duration: 3d, after: brief-ok, assign: [ maya ] }
+  - { id: wireframes, name: Wireframes, parent: design, duration: 5d, after: ia, assign: [ maya ] }
+  - { id: visual, name: Visual design, parent: design, duration: 6d, after: wireframes, assign: [ maya ] }
+  - { id: design-system, name: Design system, parent: design, duration: 4d, after: ia.SS+2d, assign: [ jules ] }
+  - { id: design-ok, name: Design approved, parent: design, milestone: true, after: [ visual, design-system ] }
+
+  - { id: build, name: Build }
+  - { id: cms, name: CMS setup, parent: build, duration: 3d, after: brief-ok, assign: [ omar ] }
+  - { id: templates, name: Page templates, parent: build, duration: 8d, after: [ design-ok, cms ], assign: [ jules, omar@50% ] }
+  - { id: migration, name: Content migration, parent: build, duration: 6d, after: [ cms, audit ], assign: [ omar ] }
+  - { id: search, name: Search & filters, parent: build, duration: 4d, after: templates, assign: [ omar ] }
+  - { id: analytics, name: Analytics, parent: build, duration: 2d, after: templates, assign: [ jules ] }
+
+  - { id: launch, name: Launch }
+  - { id: qa, name: QA & accessibility, parent: launch, duration: 5d, after: [ search, migration, analytics ], assign: [ sam@50% ] }
+  - { id: perf, name: Performance pass, parent: launch, duration: 2d, after: search, assign: [ omar ] }
+  - { id: training, name: Editor training, parent: launch, duration: 2d, after: migration, constraint: SNET 2026-12-07, assign: [ maya ] }
+  - { id: uat, name: UAT with stakeholders, parent: launch, duration: 4d, after: [ qa, perf ], assign: [ maya ] }
+  - { id: feedback, name: Feedback triage, parent: launch, duration: 2d, after: uat.SS+2d, assign: [ sam@50% ] }
+  - { id: fixes, name: Fix UAT feedback items, parent: launch, duration: 3d, after: [ uat, feedback ], assign: [ jules, omar ] }
+  - { id: uat-ok, name: UAT sign-off, parent: launch, milestone: true, after: fixes }
+  - { id: golive, name: Go live, parent: launch, milestone: true, after: [ qa, perf, training, uat-ok ], deadline: 2026-12-18 }
