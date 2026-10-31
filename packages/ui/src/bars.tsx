@@ -2,13 +2,20 @@ import { createPortal } from "react-dom";
 import type { IApi, ITask } from "@svar-ui/react-gantt";
 import { dayIndex } from "./rows";
 
-// Pixels per day at the current zoom. Each bar measures its own; milestones use the last measured value.
-// (Linear in days, so a few px off at month/quarter zoom.)
+// Pixels per day, averaged across visible bars for stability at month/quarter zoom.
+// Individual bars measure work spans; averaging smooths month-length variance for ghost/slack placement.
 let pxPerDay = 32;
-export const measurePxPerDay = (t: ITask) => {
+let pxSamples: number[] = [];
+export const measurePxPerDay = (t: ITask): number | null => {
   const days = dayIndex(t.end!) - dayIndex(t.start!);
-  return days > 0 && t.$w ? t.$w / days : null;
+  if (!(days > 0 && t.$w)) return null;
+  const v = t.$w / days;
+  if (pxSamples.length < 6) pxSamples.push(v); else { pxSamples.shift(); pxSamples.push(v); }
+  pxPerDay = pxSamples.reduce((a,b)=>a+b,0)/pxSamples.length;
+  return v;
 };
+// Reset sampler when the project changes (called from App tick increment via reinterpretation of pxSamples pruning)
+export const resetPxSampler = () => { pxSamples = []; pxPerDay = 32; };
 
 /** Bar content drawn on top of SVAR's (transparent) bar, which stays the hit area for drag/resize/links. */
 export function TaskBar({ data }: { data: ITask }) {
@@ -32,10 +39,19 @@ export function TaskBar({ data }: { data: ITask }) {
   if (data.type === "summary") return <div className="sg-summary" />;
 
   const inside = (data.$w ?? 0) >= (data.text ?? "").length * 6.4 + 22;
+  const progressStriped = (data.progress ?? 0) > 0 && (data.progress ?? 0) < 100;
   return (
     <>
       {ghost}
-      <div className={"sg-fill" + (data.isCritical ? " is-critical" : "") + (data.newCritical ? " is-new-critical" : "") + (data.late ? " is-late" : "")}>
+      <div
+        className={
+          "sg-fill" +
+          (data.isCritical ? " is-critical" : "") +
+          (data.newCritical ? " is-new-critical" : "") +
+          (data.late ? " is-late" : "") +
+          (progressStriped ? " has-progress" : "")
+        }
+      >
         <div className="sg-progress" style={{ width: `${data.progress ?? 0}%` }} />
         {inside ? <span className="sg-in">{data.text}</span> : null}
       </div>
@@ -45,16 +61,33 @@ export function TaskBar({ data }: { data: ITask }) {
   );
 }
 
-/** Today marker, portalled into SVAR's bar layer so it scrolls with the chart. */
+/** Today marker, portalled into SVAR's bar layer so it scrolls with the chart.
+ *  Prefers SVAR's own scale geometry (accurate at month/quarter); falls back to px-per-day averaging.
+ */
 export function TodayLine({ api, host, tick }: { api: IApi | null; host: HTMLElement | null; tick: number }) {
   if (!host || !api) return null;
   void tick;
-  const ref = api.getState()._tasks.find((t) => typeof t.$x === "number" && measurePxPerDay(t));
-  if (!ref) return null;
+  const st = api.getState() as unknown as { _scales?: { diff: (a: Date,b: Date,u: string)=>number; start: Date; lengthUnit: string; }; _start?: Date; cellWidth?: number; _tasks?: ITask[]; selected?: unknown[] };
   const now = new Date();
-  const x = ref.$x + (dayIndex(now) - dayIndex(ref.start!)) * measurePxPerDay(ref)!;
+  let x: number | null = null;
+  // Prefer scale geometry when available (authoritative px)
+  if (st._scales && st._start && st.cellWidth) {
+    try {
+      const { diff, lengthUnit } = st._scales as { diff: (a: Date,b: Date,u: string)=>number; lengthUnit: string };
+      // diff is in lengthUnit units; multiply by cellWidth for px. Verify ordering: diff(now, _start)
+      const units = diff(now, st._start, lengthUnit);
+      x = units * st.cellWidth;
+    } catch {}
+  }
+  if (x === null || !Number.isFinite(x)) {
+    const ref = (st._tasks ?? api.getState()._tasks).find((t) => typeof t.$x === "number" && measurePxPerDay(t));
+    if (!ref) return null;
+    x = ref.$x + (dayIndex(now) - dayIndex(ref.start!)) * (measurePxPerDay(ref) ?? pxPerDay);
+  }
+  // Don't render wildly off-screen today (+/- 6 months)
+  if (x === null || !Number.isFinite(x) || x < -5000 || x > 50000) return null;
   return createPortal(
-    <div className="sg-today" style={{ left: x }}>
+    <div className="sg-today" style={{ left: x! }}>
       <span>Today</span>
     </div>,
     host,
