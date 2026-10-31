@@ -44,6 +44,10 @@
   --amber-soft: #d6a44622;
   --weekend: #ffffff05;
   --popover-shadow: 0 16px 48px #00000080, 0 0 0 1px var(--border-strong);
+  --path-driving: #8b93f0;
+  --path-pred: #6c74dc99;
+  --path-succ: #3fa7a3;
+  --done: #4fa86b;
 }
 
 .sg.light {
@@ -74,6 +78,10 @@
   --amber-soft: #b07a1c1f;
   --weekend: #0000000a;
   --popover-shadow: 0 16px 48px #1c1d2129, 0 0 0 1px var(--border-strong);
+  --path-driving: #4c55c9;
+  --path-pred: #5862d180;
+  --path-succ: #22837f;
+  --done: #2f8a4b;
 }
 
 /* ---- SVAR variable mapping ------------------------------------------------ */

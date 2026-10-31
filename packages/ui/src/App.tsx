@@ -9,11 +9,19 @@ import {
   resourceLoad,
   summarizeDiff,
   validateText,
+  EXPORT_FORMATS,
   type Committed,
+  type DepType,
   type Diagnostic,
+  type ExportFormat,
   type Task,
 } from "@simplegantt/core";
 import { columns, TaskBar, TodayLine } from "./bars";
+import { DetailDrawer } from "./DetailDrawer";
+import { lagText as lagOf, taskPath, taskPathCss } from "./deps";
+import { downloadExport, ExportMenu } from "./ExportMenu";
+import { LinkPopover, type LinkRef } from "./LinkPopover";
+import { useLinkInteractions } from "./linking";
 import { Palette, type PaletteAction, type PaletteMode } from "./Palette";
 import { addDays, dateToMinute, dayDate, isoDay, linkDepType, structureKey, toRows, type Link, type Row } from "./rows";
 import { useFileState } from "./sync";
@@ -87,7 +95,18 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [barsHost, setBarsHost] = useState<HTMLElement | null>(null);
   const [tick, setTick] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "critical" | "late">("all");
+  const [showPath, setShowPath] = useState(true);
+  const [link, setLink] = useState<LinkRef | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const [notice, setNotice] = useState<{ title: string; lines: string[] } | null>(null);
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const overlayOpen = useRef(false);
+  overlayOpen.current = !!link || menuOpen;
   const apiRef = useRef<IApi | null>(null);
   const undo = useRef<{ before: string; after: string }[]>([]);
   const redo = useRef<{ before: string; after: string }[]>([]);
@@ -99,9 +118,14 @@ export function App() {
   }, [theme]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    const t = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(t);
   }, [toast]);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 9000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // ---- derive the plan from the file ----
   const current = useMemo(() => (state ? parse(state.text) : null), [state?.text]);
@@ -115,9 +139,24 @@ export function App() {
   }, [state?.accepted, state?.text]);
   const pending = !!(state && current?.ok && acceptedC && state.accepted !== state.text);
   const diff = useMemo(() => (pending && c && acceptedC ? diffVersions(acceptedC, c) : null), [pending, c, acceptedC]);
-  const view = useMemo(() => (c ? timed("toRows", () => toRows(c, pending ? acceptedC : null, diff)) : null), [c, pending, acceptedC, diff]);
+  const rawView = useMemo(() => (c ? timed("toRows", () => toRows(c, pending ? acceptedC : null, diff)) : null), [c, pending, acceptedC, diff]);
+  const view = useMemo(() => {
+    if (!rawView) return null;
+    if (filter === "all") return rawView;
+    const { rows, links } = rawView;
+    const keep = new Set<string>();
+    if (filter === "critical") { for (const r of rows) if ((r as Row).isCritical || r.type === "summary") keep.add(String(r.id)); }
+    else if (filter === "late") { for (const r of rows) if ((r as unknown as {late:boolean}).late || r.type === "summary") keep.add(String(r.id)); }
+    const byId = new Map(rows.map((r) => [String(r.id), r] as const));
+    for (const id of [...keep]) {
+      let cur: Row | undefined = byId.get(id);
+      while (cur?.parent) { keep.add(String(cur.parent)); cur = byId.get(String(cur.parent)); }
+    }
+    return { rows: rows.filter((r) => keep.has(String(r.id))), links: links.filter((l) => keep.has(String(l.source)) && keep.has(String(l.target))) };
+  }, [rawView, filter]);
   const warnings = useMemo(() => (c ? timed("warnings", () => [...c.diagnostics.filter((d) => d.severity === "warning"), ...resourceLoad(c.project, c.schedule).diagnostics]) : []), [c]);
   const errors = current && !current.ok ? current.diagnostics.filter((d) => d.severity === "error") : [];
+  const pathCss = useMemo(() => (c && selectedId && showPath && c.project.tasks.some((t) => t.id === selectedId) ? taskPathCss(taskPath(c, selectedId), selectedId) : ""), [c, selectedId, showPath]);
 
   const cRef = useRef(c);
   cRef.current = c;
@@ -349,6 +388,18 @@ export function App() {
     (window as { __sg?: unknown }).__sg = { api }; // debug/test handle
     requestAnimationFrame(() => setBarsHost(rootRef.current?.querySelector<HTMLElement>(".wx-bars") ?? null));
     api.on("zoom-scale", () => requestAnimationFrame(() => setTick((n) => n + 1)));
+    // Open on the project's first week rather than wherever the padded timeline begins.
+    requestAnimationFrame(() => {
+      const start = cRef.current && dayDate(cRef.current.schedule.start);
+      if (start) api.exec("scroll-chart", { date: addDays(start, -2) } as never);
+    });
+    // Selection drives the details drawer and the task path.
+    api.on("select-task", () => {
+      const sel = api.getState().selected?.[0];
+      setSelectedId(sel === undefined || sel === null ? null : String(sel));
+      if (sel !== undefined && sel !== null) requestAnimationFrame(() => revealBar(String(sel)));
+    });
+
     api.intercept("update-task", (ev) => {
       if (ev.eventSource === "engine" || ev.inProgress) return true;
       handlers.current.updateTask(ev as never);
@@ -368,6 +419,109 @@ export function App() {
     for (const a of ["add-task", "delete-task", "move-task", "indent-task", "copy-task"] as const) api.intercept(a, () => false);
   }, []);
 
+  // ---- grid editing through SVAR's table API ----
+  const EDITABLE = ["text", "dur", "progress", "after"] as const;
+  const column = useRef<(typeof EDITABLE)[number]>("text");
+  const editCell = useCallback((id: string, typed?: string) => {
+    const table = apiRef.current?.getTable() as unknown as { exec: (a: string, p: unknown) => void } | undefined;
+    if (!table) return;
+    const t = cRef.current?.project.tasks.find((x) => x.id === id);
+    const col = t?.kind === "summary" && column.current !== "text" && column.current !== "after" ? "text" : column.current;
+    table.exec("open-editor", { id, column: col });
+    // Typing replaces the cell, like a spreadsheet. SVAR's editor is a React input: set it the React way.
+    requestAnimationFrame(() => {
+      const input = rootRef.current?.querySelector<HTMLInputElement>(".wx-grid .wx-editor input, .wx-table .wx-editor input, .wx-editor input");
+      if (!input) return;
+      input.focus();
+      if (typed !== undefined) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, typed);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.setSelectionRange(typed.length, typed.length);
+      } else input.select();
+    });
+  }, []);
+  const moveColumn = useCallback((id: string, dir: -1 | 1) => {
+    const i = Math.max(0, Math.min(EDITABLE.length - 1, EDITABLE.indexOf(column.current) + dir));
+    column.current = EDITABLE[i]!;
+    const table = apiRef.current?.getTable() as unknown as { exec: (a: string, p: unknown) => void } | undefined;
+    table?.exec("focus-cell", { row: id, column: column.current });
+  }, []);
+  const clearSelection = useCallback(() => {
+    setSelectedId(null);
+    setLink(null);
+    const api = apiRef.current;
+    for (const id of api?.getState().selected ?? []) api?.exec("select-task", { id, toggle: true } as never);
+  }, []);
+  const selectTask = useCallback((id: string) => apiRef.current?.exec("select-task", { id, show: true }), []);
+  /** Scroll the timeline so a task's bar is in view (selecting from the grid only scrolls vertically). */
+  const revealBar = useCallback((id: string) => {
+    const api = apiRef.current;
+    if (!api) return;
+    const st = api.getState() as unknown as { scrollLeft: number; _chartWidth?: number; _tasks: { id: unknown; $x?: number; $w?: number }[] };
+    const bar = st._tasks.find((t) => String(t.id) === id);
+    const width = st._chartWidth ?? 0;
+    if (!bar || bar.$x === undefined || !width) return;
+    const drawer = 340; // the details drawer covers the right edge
+    const visible = bar.$x >= st.scrollLeft && bar.$x + Math.min(bar.$w ?? 0, 200) <= st.scrollLeft + width - drawer;
+    if (!visible) api.exec("scroll-chart", { left: Math.max(0, bar.$x - 120) } as never);
+  }, []);
+
+  // ---- links: drag to create, click to edit ----
+  const linkTasks = useCallback(
+    (from: string, to: string, type: DepType, lag?: string) =>
+      applyEdit((e, cc) => {
+        const existing = cc.project.tasks.find((t) => t.id === to)?.after.find((d) => d.from === from);
+        e.link(from, to, type, lag ?? (existing ? lagOf(existing, cc) : ""));
+      }),
+    [applyEdit],
+  );
+  useLinkInteractions(rootEl, {
+    onCreate: (from, to, type) => void linkTasks(from, to, type),
+    onOpen: (from, to, x, y) => setLink({ from, to, x, y }),
+    nameOf: (id) => cRef.current?.project.tasks.find((t) => t.id === id)?.name ?? id,
+  });
+
+  // ---- export / import ----
+  const doExport = useCallback(async (format: ExportFormat) => {
+    try {
+      const w = await downloadExport(format);
+      const f = EXPORT_FORMATS.find((x) => x.id === format)!;
+      setNotice({ title: `Exported ${f.label}`, lines: [`Opens in ${f.apps}.`, ...w] });
+    } catch (err) {
+      setToast((err as Error).message);
+    }
+  }, []);
+  const doImport = useCallback(async (file: File) => {
+    const res = await fetch("/api/import", { method: "POST", headers: { "x-filename": encodeURIComponent(file.name) }, body: await file.arrayBuffer() });
+    const data = (await res.json()) as { error?: string; warnings?: string[]; tasks?: number; format?: string; flavor?: string };
+    if (!res.ok) return setToast(`Couldn't import ${file.name}: ${data.error}`);
+    const kind = data.format === "mspdi" ? "Microsoft Project XML" : `${data.flavor && data.flavor !== "generic" ? `${data.flavor[0]!.toUpperCase()}${data.flavor.slice(1)} ` : ""}${data.format?.toUpperCase()}`;
+    setNotice({ title: `Imported ${data.tasks} tasks from ${file.name} (${kind})`, lines: ["It's a proposal: review the ghost bars, then Accept (⌘↵) or Reject (⌘⌫).", ...(data.warnings ?? [])] });
+  }, []);
+  useEffect(() => {
+    // Drop a file anywhere to import it.
+    const over = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      setDropping(true);
+    };
+    const leave = (e: DragEvent) => !e.relatedTarget && setDropping(false);
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.files.length) return;
+      e.preventDefault();
+      setDropping(false);
+      void doImport(e.dataTransfer.files[0]!);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [doImport]);
+
   // ---- keyboard ----
   const toggleTheme = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), []);
   const doAccept = useCallback(async () => {
@@ -383,7 +537,7 @@ export function App() {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") return void (e.preventDefault(), setPalette((p) => ({ open: !p.open, mode: "commands" })));
-      if (palette.open) return;
+      if (palette.open || overlayOpen.current) return; // popovers and menus own the keyboard while open
       if (mod && e.key === "Enter" && pending) return void (e.preventDefault(), doAccept());
       if (mod && e.key === "Backspace" && pending) return void (e.preventDefault(), doReject());
       if (isTyping(e)) return;
@@ -392,16 +546,26 @@ export function App() {
       if (e.altKey && e.key === "ArrowUp") return void (e.preventDefault(), ops.shift(-1));
       if (e.altKey && e.key === "ArrowDown") return void (e.preventDefault(), ops.shift(1));
       if (mod || e.altKey) return;
+      if (e.key === "Escape") {
+        if (problemsOpen) return void (e.preventDefault(), setProblemsOpen(false));
+        if (selectedId) return void (e.preventDefault(), clearSelection());
+      }
+      const sel = selected();
+      // Spreadsheet keys on the grid: Enter/F2 edit the focused cell, typing replaces it, ←/→ pick the column.
+      if (sel && (e.key === "Enter" || e.key === "F2")) return void (e.preventDefault(), editCell(sel.id));
+      if (sel && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return void (e.preventDefault(), moveColumn(sel.id, e.key === "ArrowLeft" ? -1 : 1));
+      if (sel && e.key.length === 1 && !/[\s]/.test(e.key) && !"ncsp1234".includes(e.key)) return void (e.preventDefault(), editCell(sel.id, e.key));
       if (e.key === "Tab" && selected()) return void (e.preventDefault(), e.shiftKey ? ops.outdent() : ops.indent());
       if ((e.key === "Delete" || e.key === "Backspace") && selected()) return void (e.preventDefault(), ops.remove());
       if (e.key === "n") return void (e.preventDefault(), setPalette({ open: true, mode: "new-task" }));
       if (e.key >= "1" && e.key <= "4") return setZoom(Number(e.key) - 1);
       if (e.key === "c") return setShowCritical((v) => !v);
       if (e.key === "s") return setShowSlack((v) => !v);
+      if (e.key === "p") return setShowPath((v) => !v);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [palette.open, pending, doAccept, doReject, history, ops]);
+  }, [palette.open, pending, doAccept, doReject, history, ops, selectedId, problemsOpen, editCell, moveColumn, clearSelection]);
 
   // ---- palette ----
   const actions: PaletteAction[] = useMemo(() => {
@@ -417,16 +581,19 @@ export function App() {
       ...ZOOM.map((z, i) => ({ id: `zoom-${z.name}`, group: "View", label: `Zoom to ${z.name.toLowerCase()}s`, hint: String(i + 1), run: () => setZoom(i) })),
       { id: "crit", group: "View", label: showCritical ? "Hide critical path" : "Show critical path", hint: "C", run: () => setShowCritical((v) => !v) },
       { id: "slack", group: "View", label: showSlack ? "Hide slack" : "Show slack", hint: "S", run: () => setShowSlack((v) => !v) },
+      { id: "path", group: "View", label: showPath ? "Hide task path for the selected task" : "Show task path for the selected task", hint: "P", run: () => setShowPath((v) => !v) },
       { id: "theme", group: "View", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", run: toggleTheme },
+      { id: "import", group: "Import / export", label: "Import a file… (MS Project XML, CSV, Excel)", run: () => fileInput.current?.click() },
+      ...EXPORT_FORMATS.map((f) => ({ id: `export-${f.id}`, group: "Import / export", label: `Export as ${f.label}`, hint: `.${f.ext}`, keywords: f.apps.split(/[,:]\s*/), run: () => void doExport(f.id) })),
     ];
     if (pending) {
       a.unshift({ id: "accept", group: "Proposal", label: "Accept proposal", hint: "⌘↵", run: doAccept });
       a.splice(1, 0, { id: "reject", group: "Proposal", label: "Reject proposal", hint: "⌘⌫", run: doReject });
     }
     for (const t of c?.project.tasks.slice(0, 500) ?? [])
-      a.push({ id: `go-${t.id}`, group: "Go to task", label: t.name, hint: t.id, keywords: [t.id], run: () => apiRef.current?.exec("select-task", { id: t.id, show: true }) });
+      a.push({ id: `go-${t.id}`, group: "Go to task", label: t.name, hint: t.id, keywords: [t.id], run: () => selectTask(t.id) });
     return a;
-  }, [c, ops, history, showCritical, showSlack, theme, toggleTheme, pending, doAccept, doReject]);
+  }, [c, ops, history, showCritical, showSlack, showPath, theme, toggleTheme, pending, doAccept, doReject, doExport]);
 
   const highlightTime = useCallback(
     (d: Date, unit: "day" | "hour") => (zoom === 0 && unit === "day" && (d.getDay() === 0 || d.getDay() === 6) ? "wx-weekend" : ""),
@@ -447,7 +614,15 @@ export function App() {
   const ThemeWrap = theme === "dark" ? WillowDark : Willow;
 
   return (
-    <div ref={rootRef} className={`sg ${theme}` + (showCritical ? "" : " hide-critical") + (showSlack ? "" : " hide-slack")}>
+    <div
+      ref={(el) => {
+        rootRef.current = el;
+        if (el !== rootEl) setRootEl(el);
+      }}
+      className={`sg ${theme}` + (showCritical ? "" : " hide-critical") + (showSlack ? "" : " hide-slack") + (pathCss ? " has-path" : "")}
+    >
+      {pathCss ? <style>{pathCss}</style> : null}
+      <input ref={fileInput} type="file" hidden accept=".xml,.csv,.xlsx,.tsv,.txt" onChange={(e) => (e.target.files?.[0] && void doImport(e.target.files[0]), (e.target.value = ""))} />
       <header className="sg-top">
         <div className="sg-brand">
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
@@ -487,6 +662,15 @@ export function App() {
           <span className="sg-swatch is-slack" />
           Slack
         </button>
+        <div className="sg-menu-anchor">
+          <button className="sg-chip sg-export-btn" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)} title="Export to MS Project, Jira, Excel… or import a file">
+            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden>
+              <path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Export
+          </button>
+          <ExportMenu open={menuOpen} onClose={() => setMenuOpen(false)} onExport={(f) => void doExport(f)} onImport={() => fileInput.current?.click()} />
+        </div>
         <button className="sg-cmdk" onClick={() => setPalette({ open: true, mode: "commands" })}>
           <span>Command</span>
           <kbd>⌘K</kbd>
@@ -533,6 +717,36 @@ export function App() {
         </div>
       ) : null}
 
+      {c ? (
+        <div className="sg-filterBar">
+          {(["all", "critical", "late"] as const).map((f) => {
+            const leaves = rawView?.rows.filter((r) => r.type !== "summary") ?? [];
+            const count = f === "all" ? leaves.length : f === "critical" ? leaves.filter((r) => r.isCritical).length : leaves.filter((r) => r.late).length;
+            return (
+              <button
+                key={f}
+                className={"sg-filterChip" + (filter === f ? " is-active" : "")}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+                title={f === "late" ? "Negative slack: these tasks make a deadline or constraint impossible" : undefined}
+              >
+                {f === "all" ? "All" : f === "critical" ? "Critical" : "Late"} <span className="sg-count">{count}</span>
+              </button>
+            );
+          })}
+          {selectedId && showPath ? (
+            <span className="sg-legend" title="Task path (P to toggle)">
+              <span className="sg-legend-item is-driving">Driving</span>
+              <span className="sg-legend-item is-pred">Waits on</span>
+              <span className="sg-legend-item is-succ">Blocks</span>
+            </span>
+          ) : (
+            <span className="sg-hints">
+              <kbd>Enter</kbd> edit · <kbd>←→</kbd> column · <kbd>Tab</kbd> indent · drag a bar's dot to link · click an arrow to edit it
+            </span>
+          )}
+        </div>
+      ) : null}
       <div className="sg-gantt">
         {ganttData ? (
           <ThemeWrap fonts={false}>
@@ -560,6 +774,17 @@ export function App() {
           </div>
         ) : null}
         <TodayLine api={apiRef.current} host={barsHost} tick={tick + zoom} />
+        {selectedId && c ? (
+          <DetailDrawer
+            c={c}
+            taskId={selectedId}
+            onClose={clearSelection}
+            onSave={(id, fields) => void applyEdit((e) => e.set(id, fields))}
+            onJump={selectTask}
+            onLink={(from, to, type, lag) => void linkTasks(from, to, type, lag)}
+            onUnlink={(from, to) => void applyEdit((e) => e.unlink(from, to))}
+          />
+        ) : null}
       </div>
 
       {pending && diff && c ? (
@@ -579,6 +804,35 @@ export function App() {
       {toast ? (
         <div className="sg-note" role="alert" onClick={() => setToast(null)}>
           {toast}
+        </div>
+      ) : null}
+
+      {link && c ? (
+        <LinkPopover
+          c={c}
+          link={link}
+          onClose={() => setLink(null)}
+          onSelect={(id) => (setLink(null), selectTask(id))}
+          onChange={(type, lag) => void linkTasks(link.from, link.to, type, lag)}
+          onDelete={() => (setLink(null), void applyEdit((e) => e.unlink(link.from, link.to)))}
+        />
+      ) : null}
+
+      {notice ? (
+        <div className="sg-notice" role="status" onClick={() => setNotice(null)}>
+          <strong>{notice.title}</strong>
+          {notice.lines.map((l, i) => (
+            <span key={i}>{l}</span>
+          ))}
+        </div>
+      ) : null}
+
+      {dropping ? (
+        <div className="sg-drop">
+          <div>
+            <strong>Drop to import</strong>
+            <span>Microsoft Project XML, or CSV / Excel from Jira, Asana, Wrike, TeamGantt, Smartsheet, MS Project. It arrives as a proposal you can accept or reject.</span>
+          </div>
         </div>
       ) : null}
 
