@@ -1,0 +1,13 @@
+{
+  "name": "@simplegantt/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "sgantt": "./src/main.ts"
+  },
+  "dependencies": {
+    "@simplegantt/core": "workspace:*",
+    "commander": "^15.0.0"
+  }
+}
