@@ -1,0 +1,17 @@
+{
+  "name": "simplegantt",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/cli --noEmit && tsc -p packages/ui --noEmit",
+    "build": "bun build --compile --minify packages/cli/src/main.ts --outfile dist/sgantt"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^7.0.2"
+  }
+}
