@@ -177,9 +177,14 @@ export class ProjectEditor {
     this.indexOf(from);
     if (from === to) throw new EditError("a task cannot depend on itself");
     const known = new Set(this.ids());
-    const list = this.afterList(to).filter((ref) => parseDep(ref, known, ANY_UNITS)?.from !== from);
     const lagText = lag && !/^[+-]/.test(lag) ? `+${lag}` : lag;
-    this.setAfter(to, [...list, `${from}${type === "FS" ? "" : `.${type}`}${lagText === "+0d" ? "" : lagText}`]);
+    const ref = `${from}${type === "FS" ? "" : `.${type}`}${/^[+-]0+(\.0+)?[a-z%]*$/i.test(lagText) ? "" : lagText}`;
+    // Editing an existing link keeps its place in the list.
+    const list = this.afterList(to);
+    const at = list.findIndex((r) => parseDep(r, known, ANY_UNITS)?.from === from);
+    if (at >= 0) list[at] = ref;
+    else list.push(ref);
+    this.setAfter(to, list);
   }
 
   /** Remove the link from `from` to `to`. */

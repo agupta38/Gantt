@@ -272,3 +272,41 @@ describe("performance", () => {
     expect(t2 - t1).toBeLessThan(500);
   });
 });
+
+describe("driving predecessors", () => {
+  test("the latest predecessor drives; the other has slack", () => {
+    const s = plan(`tasks:
+  - { id: a, name: A, duration: 1d }
+  - { id: b, name: B, duration: 3d }
+  - { id: c, name: C, duration: 1d, after: [a, b] }`);
+    expect(s.tasks.get("c")!.reason).toBe("links");
+    expect(s.tasks.get("c")!.drivers).toEqual(["b"]);
+    expect(s.tasks.get("a")!.reason).toBe("project-start");
+  });
+
+  test("ties drive together; finish-type links can drive", () => {
+    const s = plan(`tasks:
+  - { id: a, name: A, duration: 2d }
+  - { id: b, name: B, duration: 2d }
+  - { id: c, name: C, duration: 1d, after: [a, b] }
+  - { id: d, name: D, duration: 1d, after: b.FF }`);
+    expect(s.tasks.get("c")!.drivers.sort()).toEqual(["a", "b"]);
+    expect(s.tasks.get("d")!.drivers).toEqual(["b"]);
+  });
+
+  test("a constraint that wins over links is the reason", () => {
+    const s = plan(`tasks:
+  - { id: a, name: A, duration: 1d }
+  - { id: b, name: B, duration: 1d, after: a, constraint: SNET 2026-11-10 }`);
+    expect(s.tasks.get("b")!.reason).toBe("constraint");
+    expect(s.tasks.get("b")!.drivers).toEqual([]);
+  });
+
+  test("links to summaries report the summary as the driver", () => {
+    const s = plan(`tasks:
+  - { id: p, name: Phase }
+  - { id: a, name: A, parent: p, duration: 2d }
+  - { id: b, name: B, duration: 1d, after: p }`);
+    expect(s.tasks.get("b")!.drivers).toEqual(["p"]);
+  });
+});

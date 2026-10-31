@@ -49,6 +49,8 @@ describe("ProjectEditor", () => {
     expect(e.toString()).toContain("after: [ build, design+1d ]");
     e.link("api", "web", "FF", "-1d"); // replaces api.SS+2d
     expect(e.toString()).toContain("after: [ design, api.FF-1d ]");
+    e.link("design", "web", "SS", "+0d"); // edits in place; zero lag is dropped
+    expect(e.toString()).toContain("after: [ design.SS, api.FF-1d ]");
     expect(() => e.link("web", "web")).toThrow(EditError);
   });
 

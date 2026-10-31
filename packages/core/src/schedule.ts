@@ -18,6 +18,10 @@ export interface TaskSchedule {
   duration: number;
   /** % complete; duration-weighted for summaries. */
   progress: number;
+  /** What fixed the start date: links (see `drivers`), a constraint, the project start, manual dates, or subtasks. */
+  reason: "links" | "constraint" | "project-start" | "manual" | "rollup";
+  /** Predecessors (as written in `after`) whose links determine the dates: MS Project's driving predecessors. */
+  drivers: string[];
 }
 
 export interface Schedule {
@@ -34,6 +38,7 @@ interface Edge {
   to: string; // leaf
   type: DepType;
   lag: Lag;
+  via: string; // the predecessor as written in `after` (may be a summary)
 }
 
 interface Dates {
@@ -78,7 +83,7 @@ export function schedule(project: Project): Schedule {
       for (const from of leavesUnder(dep.from))
         for (const to of leavesUnder(t.id)) {
           if (from === to) continue;
-          const e: Edge = { from, to, type: dep.type, lag: dep.lag };
+          const e: Edge = { from, to, type: dep.type, lag: dep.lag, via: dep.from };
           incoming.get(to)!.push(e);
           outgoing.get(from)!.push(e);
         }
@@ -93,6 +98,7 @@ export function schedule(project: Project): Schedule {
     return { start: project.start, finish: project.start, tasks: new Map(), criticalPath: [], diagnostics };
 
   const early = new Map<string, Dates>();
+  const why = new Map<string, { reason: TaskSchedule["reason"]; drivers: string[] }>();
   const late = new Map<string, Dates>();
   const work = (id: string) => byId.get(id)!.duration.minutes;
 
@@ -114,29 +120,50 @@ export function schedule(project: Project): Schedule {
     const t = byId.get(id)!;
     if (t.manual) {
       early.set(id, { s: t.manual.start, f: t.manual.finish });
+      why.set(id, { reason: "manual", drivers: [] });
       continue;
     }
     const cal = calOf(t);
-    let s = project.start;
+    let linkS = -Infinity;
     let fMin = -Infinity;
+    const bounds: { e: Edge; b: Minute }[] = [];
     for (const e of incoming.get(id)!) {
       const p = early.get(e.from)!;
-      const bound = shift(e.type === "FS" || e.type === "FF" ? p.f : p.s, e.lag, e.from, cal, 1);
-      if (e.type === "FS" || e.type === "SS") s = Math.max(s, bound);
-      else fMin = Math.max(fMin, bound);
+      const b = shift(e.type === "FS" || e.type === "FF" ? p.f : p.s, e.lag, e.from, cal, 1);
+      bounds.push({ e, b });
+      if (e.type === "FS" || e.type === "SS") linkS = Math.max(linkS, b);
+      else fMin = Math.max(fMin, b);
     }
     const c = t.constraint;
+    const linkFMin = fMin;
+    let s = Math.max(project.start, linkS);
     if (c.type === "SNET") s = Math.max(s, c.date!);
     if (c.type === "FNET") fMin = Math.max(fMin, c.date!);
     s = snapStart(t, s);
+    const byStart = s;
     if (fMin > finishFrom(t, s)) s = Math.max(s, snapStart(t, startFrom(t, fMin)));
+
+    // Which inputs actually set the date (ties: every input that lands on it drives).
+    let reason: TaskSchedule["reason"] = "project-start";
+    let drivers: string[] = [];
+    if (s > byStart) {
+      drivers = bounds.filter((x) => (x.e.type === "FF" || x.e.type === "SF") && x.b === fMin).map((x) => x.e.via);
+      reason = drivers.length && linkFMin >= fMin ? "links" : "constraint";
+    } else {
+      drivers = bounds.filter((x) => (x.e.type === "FS" || x.e.type === "SS") && snapStart(t, x.b) === s).map((x) => x.e.via);
+      if (drivers.length) reason = "links";
+      else if (c.type === "SNET" && snapStart(t, c.date!) === s && s > snapStart(t, project.start)) reason = "constraint";
+    }
 
     if (c.type === "MSO" || c.type === "MFO") {
       const forced = c.type === "MSO" ? snapStart(t, c.date!) : startFrom(t, c.date!);
       if (s > forced) warn(id, ["constraint"], `predecessors push this task to ${formatDateTime(s)}, past its ${c.type} date`);
       s = forced;
+      reason = "constraint";
+      drivers = [];
     }
     early.set(id, { s, f: finishFrom(t, s) });
+    why.set(id, { reason, drivers: [...new Set(drivers)] });
   }
 
   let projectFinish = project.start;
@@ -177,7 +204,10 @@ export function schedule(project: Project): Schedule {
     const t = byId.get(id)!;
     if (t.constraint.type !== "ALAP" || t.manual) continue;
     const d = latestDates(id, early, projectFinish);
-    if (d.s > early.get(id)!.s) early.set(id, d);
+    if (d.s > early.get(id)!.s) {
+      early.set(id, d);
+      why.set(id, { reason: "constraint", drivers: [] });
+    }
   }
 
   // ---- Results for leaves ----
@@ -200,6 +230,7 @@ export function schedule(project: Project): Schedule {
       critical: totalSlack <= 0,
       duration: t.duration.elapsed ? e.f - e.s : cal.workBetween(e.s, e.f),
       progress: t.progress,
+      ...(why.get(t.id) ?? { reason: "project-start", drivers: [] }),
     });
     if (t.deadline !== undefined && e.f > t.deadline)
       warn(t.id, ["deadline"], `finishes ${formatDateTime(e.f)}, after its deadline ${formatDateTime(t.deadline)}`);
@@ -237,6 +268,8 @@ export function schedule(project: Project): Schedule {
       critical: totalSlack <= 0,
       duration: cal.workBetween(s, f),
       progress: weight > 0 ? Math.round(weighted / weight) : kids.length ? Math.round(kids.reduce((a, k) => a + k.progress, 0) / kids.length) : t.progress,
+      reason: "rollup",
+      drivers: [],
     };
     out.set(id, ts);
     return ts;
