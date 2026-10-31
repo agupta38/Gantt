@@ -1,0 +1,130 @@
+/* SimpleGantt design tokens — Linear-style: cool steel greys, one indigo accent,
+   elevation by brightness steps, hairline borders, no shadows on surfaces. */
+
+.sg {
+  --font: "Inter Variable", "Inter", -apple-system, system-ui, sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --w-regular: 400;
+  --w-medium: 510;
+  --w-semibold: 590;
+  --radius: 6px;
+  --row: 32px;
+
+  font-family: var(--font);
+  font-feature-settings: "cv01", "ss03";
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sg.dark {
+  color-scheme: dark;
+  --bg: #0b0c0e;
+  --bg-elev: #131418;
+  --bg-hover: #16171b;
+  --bg-selected: #1b1d24;
+  --border: #1d1e22;
+  --border-strong: #2a2c32;
+  --text: #ebecef;
+  --text-2: #8b8f98;
+  --text-3: #5b5f68;
+  --accent: #6c74dc;
+  --accent-soft: #6c74dc33;
+
+  --bar: #262a33;
+  --bar-text: #c8ccd4;
+  --bar-progress: #343a47;
+  --crit: #3b2024;
+  --crit-progress: #4f2a30;
+  --crit-text: #f0a8a8;
+  --crit-line: #c25b5b;
+  --summary: #3a3e48;
+  --milestone: #c8ccd4;
+  --link: #3a3d45;
+  --amber: #d6a446;
+  --amber-soft: #d6a44622;
+  --weekend: #ffffff05;
+  --popover-shadow: 0 16px 48px #00000080, 0 0 0 1px var(--border-strong);
+}
+
+.sg.light {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-elev: #fafafb;
+  --bg-hover: #f4f5f7;
+  --bg-selected: #eef0fb;
+  --border: #eeeff2;
+  --border-strong: #dfe1e6;
+  --text: #1c1d21;
+  --text-2: #6a6e78;
+  --text-3: #a1a5ad;
+  --accent: #5862d1;
+  --accent-soft: #5862d126;
+
+  --bar: #e5e8ee;
+  --bar-text: #3a3e47;
+  --bar-progress: #cfd4de;
+  --crit: #fbe6e6;
+  --crit-progress: #f5cfcf;
+  --crit-text: #a3363a;
+  --crit-line: #d9686b;
+  --summary: #c3c8d2;
+  --milestone: #4a4f5a;
+  --link: #c9ccd3;
+  --amber: #b07a1c;
+  --amber-soft: #b07a1c1f;
+  --weekend: #0000000a;
+  --popover-shadow: 0 16px 48px #1c1d2129, 0 0 0 1px var(--border-strong);
+}
+
+/* ---- SVAR variable mapping ------------------------------------------------ */
+.sg .wx-theme {
+  --wx-font-family: var(--font);
+  --wx-font-size: 13px;
+  --wx-font-size-md: 13px;
+  --wx-font-size-sm: 12px;
+  --wx-font-weight: var(--w-regular);
+  --wx-font-weight-md: var(--w-medium);
+  --wx-font-weight-b: var(--w-semibold);
+  --wx-background: var(--bg);
+  --wx-background-alt: var(--bg-hover);
+  --wx-background-hover: var(--bg-hover);
+  --wx-color-font: var(--text);
+  --wx-color-font-alt: var(--text-2);
+  --wx-color-primary: var(--accent);
+  --wx-color-primary-selected: var(--accent-soft);
+  --wx-border-color: var(--border);
+  --wx-border: 1px solid var(--border);
+  --wx-border-light: 1px solid var(--border);
+  --wx-border-medium: 1px solid var(--border);
+  --wx-border-radius: var(--radius);
+  --wx-input-border-focus: 1px solid var(--accent);
+
+  --wx-grid-header-font: var(--w-medium) 12px var(--font);
+  --wx-grid-header-font-color: var(--text-2);
+  --wx-grid-header-text-transform: none;
+  --wx-grid-body-font: var(--w-regular) 13px var(--font);
+  --wx-grid-body-row-border: 1px solid transparent;
+  --wx-grid-cell-padding-x: 10px;
+
+  --wx-gantt-border: 1px solid var(--border);
+  --wx-gantt-border-color: var(--border);
+  --wx-gantt-holiday-background: var(--weekend);
+  --wx-gantt-holiday-color: var(--text-3);
+  --wx-gantt-select-color: var(--bg-selected);
+  --wx-gantt-bar-shadow: none;
+  --wx-gantt-bar-font: var(--w-medium) 12px var(--font);
+  --wx-gantt-bar-border-radius: 4px;
+  --wx-gantt-task-color: transparent;
+  --wx-gantt-task-fill-color: transparent;
+  --wx-gantt-task-border: 1px solid transparent;
+  --wx-gantt-summary-color: transparent;
+  --wx-gantt-summary-fill-color: transparent;
+  --wx-gantt-summary-border: 1px solid transparent;
+  --wx-gantt-milestone-color: var(--milestone);
+  --wx-gantt-milestone-border-radius: 2px;
+  --wx-gantt-link-color: var(--link);
+  --wx-gantt-link-color-hovered: var(--text-2);
+  --wx-gantt-link-marker-background: var(--bg-elev);
+  --wx-gantt-link-marker-color: var(--text-2);
+  --wx-gantt-progress-border-color: var(--border-strong);
+}
