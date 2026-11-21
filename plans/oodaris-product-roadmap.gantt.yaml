@@ -1,0 +1,313 @@
+# SimpleGantt project. Edit with `sgantt` or by hand (`sgantt agent-guide` documents the syntax).
+project:
+  name: "OODARIS Product Delivery Roadmap — Draft"
+  start: 2026-11-02
+
+# calendars:
+#   standard:
+#     hours: ["08:00-12:00", "13:00-17:00"]
+#     holidays: [2026-12-25]
+
+# resources:
+#   alice: { name: Alice }
+
+tasks:
+  - id: foundation
+    name: 01 · Delivery baseline and shared platform
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: scope
+    name: Confirm pilot scope, owners and acceptance criteria
+    parent: foundation
+    duration: 3d
+    notes: "Confirm current completion evidence and staffing before committing dates. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: baseline
+    name: Certify existing ALDO semantic baseline
+    parent: foundation
+    duration: 7d
+    after: scope
+    notes: "Preserve implemented behavior; approve golden financial totals, edits and handoffs. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: data
+    name: Validate calendar, hierarchies, actuals and data quality
+    parent: foundation
+    duration: 10d
+    after: scope
+    notes: "Prove representative pilot data, provenance and reconciliation. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: security
+    name: Verify tenant access, roles and audit controls
+    parent: foundation
+    duration: 7d
+    after: scope
+    notes: "Cross-tenant and scoped-permission acceptance evidence. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: foundation-ready
+    name: Shared baseline accepted
+    parent: foundation
+    milestone: true
+    after: [ baseline, data, security ]
+    notes: "Gate: business and engineering acceptance evidence recorded. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: mfp
+    name: 02 · MFP and receipts delivery
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: mfp-edit
+    name: Validate financial edits, propagation and recovery
+    parent: mfp
+    duration: 10d
+    after: foundation-ready
+    notes: "Existing implementation: verify held-child protection, retail cost floors, draft/Finalize and recovery. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Estimate; not a committed delivery date."
+  - id: mfp-forecast
+    name: Certify forecast authority and downstream freshness
+    parent: mfp
+    duration: 7d
+    after: foundation-ready
+    notes: "Separate certified production authority from synthetic demo forecasts. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Estimate; not a committed delivery date."
+  - id: mfp-receipts
+    name: Validate receipts, inventory and in-season reconciliation
+    parent: mfp
+    duration: 10d
+    after: [ mfp-edit, mfp-forecast ]
+    notes: "Preserve receipt AUR/IMU provenance; reconcile LF, OTB, EOP and snapshots. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Estimate; not a committed delivery date."
+  - id: mfp-uat
+    name: Run planner UAT and close release blockers
+    parent: mfp
+    duration: 5d
+    after: mfp-receipts
+    notes: "Verify financial control totals and representative planner workflows. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Estimate; not a committed delivery date."
+  - id: mfp-ready
+    name: MFP pilot acceptance
+    parent: mfp
+    milestone: true
+    after: mfp-uat
+    notes: "Acceptance milestone; not a claim that existing code is absent. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/README.md. Estimate; not a committed delivery date."
+  - id: assortment
+    name: 03 · SKU Budget and Assortment
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: assortment-data
+    name: Prepare candidate catalog, images and store snapshots
+    parent: assortment
+    duration: 7d
+    after: foundation-ready
+    notes: "One pilot season, market and category; governed extracts are acceptable. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-poc
+    name: Validate visual board and guided selection POC
+    parent: assortment
+    duration: 10d
+    after: assortment-data
+    notes: "Concept guidance with count targets, buyer overrides and feasibility warnings. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-poc-gate
+    name: Approve Assortment concept and MVP scope
+    parent: assortment
+    milestone: true
+    after: assortment-poc
+    notes: "Stakeholder acceptance before full MVP investment. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: sku-budget
+    name: Validate approved SKU Budget and MFP envelope handoff
+    parent: assortment
+    duration: 10d
+    after: [ mfp-forecast, assortment-poc-gate ]
+    notes: "Pin source snapshots and check freshness; selected counts remain explainable. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-lines
+    name: Deliver buyer line workspace and store scope
+    parent: assortment
+    duration: 15d
+    after: sku-budget
+    notes: "Candidate versus selected-product separation, line states, quantities, costs and IMU. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-reconcile
+    name: Validate reserve, Bible reconciliation and handoff
+    parent: assortment
+    duration: 10d
+    after: [ assortment-lines, mfp-ready ]
+    notes: "Preserve explicit reserve and controlled eligibility; no automatic purchase orders. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-uat
+    name: Run buyer end-to-end pilot UAT
+    parent: assortment
+    duration: 5d
+    after: assortment-reconcile
+    notes: "Selection through eligible downstream handoff for the pilot category. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: assortment-ready
+    name: Assortment MVP accepted
+    parent: assortment
+    milestone: true
+    after: assortment-uat
+    notes: "Full MVP gate, distinct from concept POC acceptance. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Assortment Planning/Assortment Module/assortment-mvp-scope.md. Estimate; not a committed delivery date."
+  - id: allocation
+    name: 04 · Allocation pilot
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: allocation-contract
+    name: Confirm supply, demand and allocation policies
+    parent: allocation
+    duration: 7d
+    after: foundation-ready
+    notes: "SKU-store-week grain; packs, MOQ, capacity and service levels. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Estimate; not a committed delivery date."
+  - id: allocation-solver
+    name: Validate solver feasibility and pack rounding
+    parent: allocation
+    duration: 15d
+    after: allocation-contract
+    notes: "Check conservation, constraints and understandable infeasibility explanations. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Estimate; not a committed delivery date."
+  - id: allocation-review
+    name: Validate scenarios, overrides and approval workflow
+    parent: allocation
+    duration: 10d
+    after: allocation-solver
+    notes: "OODIE override proposal requires separate authorized approval. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Estimate; not a committed delivery date."
+  - id: allocation-handoff
+    name: Integrate eligible assortment handoff and traceability
+    parent: allocation
+    duration: 7d
+    after: [ allocation-review, assortment-ready ]
+    notes: "Publish only eligible approved quantities; retain scenario lineage. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Estimate; not a committed delivery date."
+  - id: allocation-ready
+    name: Allocation pilot accepted
+    parent: allocation
+    milestone: true
+    after: allocation-handoff
+    notes: "Business acceptance of representative constrained allocation scenarios. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Allocation/README.md. Estimate; not a committed delivery date."
+  - id: pricing
+    name: 05 · Pricing advisory pilot and scientific gate
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: pricing-inputs
+    name: Prepare Phase 0 policy and aligned input bundle
+    parent: pricing
+    duration: 7d
+    after: foundation-ready
+    notes: "ALDO NA Test staging; one category with synthetic MFP/Assortment plans explicitly labeled. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Estimate; not a committed delivery date."
+  - id: pricing-advisory
+    name: Validate weekly recommendations and buyer scenarios
+    parent: pricing
+    duration: 10d
+    after: pricing-inputs
+    notes: "Comparative/advisory readiness only; verify policy limits and recommendation provenance. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Estimate; not a committed delivery date."
+  - id: pricing-demo
+    name: Accept Pricing Phase 0 staging demo
+    parent: pricing
+    milestone: true
+    after: pricing-advisory
+    notes: "Advisory acceptance only; production remains closed. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Estimate; not a committed delivery date."
+  - id: pricing-science
+    name: Evaluate causal elasticity and production data readiness
+    parent: pricing
+    duration: 20d
+    after: pricing-demo
+    notes: "Timeboxed evidence review, not a promise that scientific validation passes. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Estimate; not a committed delivery date."
+  - id: pricing-decision
+    name: Pricing production go / no-go review
+    parent: pricing
+    milestone: true
+    after: pricing-science
+    notes: "Conditional gate: no production activation without passing causal scientific evidence. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/Pricing/README.md. Estimate; not a committed delivery date."
+  - id: oodie
+    name: 06 · OODIE and agent-assisted workflows
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: oodie-runtime
+    name: Verify durable runtime, pauses and recovery
+    parent: oodie
+    duration: 7d
+    after: foundation-ready
+    notes: "Celery dispatch/recovery and tenant/workspace pause controls need runtime evidence. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Estimate; not a committed delivery date."
+  - id: oodie-mfp
+    name: Validate MFP explanations, Stage and Finalize receipts
+    parent: oodie
+    duration: 10d
+    after: [ oodie-runtime, mfp-edit ]
+    notes: "Recommendation approval does not establish financial writeback. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Estimate; not a committed delivery date."
+  - id: oodie-modules
+    name: Validate Assortment and Allocation action adapters
+    parent: oodie
+    duration: 10d
+    after: [ assortment-lines, allocation-review, oodie-mfp ]
+    notes: "Respect separate module revision, idempotency and approval semantics. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Estimate; not a committed delivery date."
+  - id: oodie-eval
+    name: Run grounded-action, permission and recovery evaluations
+    parent: oodie
+    duration: 5d
+    after: oodie-modules
+    notes: "Include refusal, stale context, interrupted execution and manual workflow fallback. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Estimate; not a committed delivery date."
+  - id: oodie-ready
+    name: OODIE pilot accepted
+    parent: oodie
+    milestone: true
+    after: oodie-eval
+    notes: "Acceptance for explicitly supported actions only. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/03_OODIE_Agent/agent-overview.md. Estimate; not a committed delivery date."
+  - id: productization
+    name: 07 · Multi-client product foundation
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: profiles
+    name: Define versioned profiles and configuration governance
+    parent: productization
+    duration: 15d
+    after: foundation-ready
+    notes: "Build on existing primitives; bind immutable config identity to plan versions. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: dimensions
+    name: Generalize calendar, hierarchies and planning grain
+    parent: productization
+    duration: 20d
+    after: profiles
+    notes: "Fail-closed resolution and capacity certification; preserve ALDO parity. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: kpi-registry
+    name: Establish KPI and calculation authority
+    parent: productization
+    duration: 20d
+    after: profiles
+    notes: "Stable semantic IDs, editability, inventory-flow policy and reconciliation. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: connectors
+    name: Extract client adapters and certify canonical contracts
+    parent: productization
+    duration: 20d
+    after: [ dimensions, kpi-registry ]
+    notes: "Isolate ALDO-specific runtime/data bindings and retain provenance. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: config-ux
+    name: Deliver configuration, views and scoped workflow controls
+    parent: productization
+    duration: 15d
+    after: [ dimensions, kpi-registry ]
+    notes: "Minimum approve/activate/rollback surface, role scopes and currency fit-gap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: reference-tenant
+    name: Prove a deliberately non-ALDO reference tenant
+    parent: productization
+    duration: 10d
+    after: [ connectors, config-ux ]
+    notes: "Configuration-only proof; synthetic forecast is not production certification. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: tenant-cert
+    name: Certify dual-tenant security, semantics and performance
+    parent: productization
+    duration: 10d
+    after: [ reference-tenant, mfp-ready ]
+    notes: "Representative grain, cross-tenant negatives, reconciliation and rollout evidence. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: external-ready
+    name: First external-client foundation ready
+    parent: productization
+    milestone: true
+    after: tenant-cert
+    notes: "Readiness gate; external-client contract and cutover remain separate commitments. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: release
+    name: 08 · Integrated pilot and rollout
+    notes: "Draft roadmap. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Durations and dependency ordering are proposed planning estimates; completion is unverified. Parallel work assumes separate teams. Calendar: standard Mon–Fri, 8h/day, no holidays configured. Owners unassigned."
+  - id: integrated-uat
+    name: Run integrated MFP-to-Assortment-to-Allocation UAT
+    parent: release
+    duration: 7d
+    after: [ mfp-ready, assortment-ready, allocation-ready, oodie-ready, pricing-demo ]
+    notes: "Pricing remains advisory; test cross-module freshness, reconciliation and approvals. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: rollout
+    name: Prepare training, support, monitoring and rollback
+    parent: release
+    duration: 5d
+    after: integrated-uat
+    notes: "Named operator handoff and approved pilot rollout checklist. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: pilot-launch
+    name: Integrated OODARIS pilot launch decision
+    parent: release
+    milestone: true
+    after: rollout
+    notes: "Go/no-go based on acceptance evidence, not elapsed time. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: hypercare
+    name: Pilot hypercare and outcome review
+    parent: release
+    duration: 10d
+    after: pilot-launch
+    notes: "Measure adoption, defects, reconciliation and runtime service levels. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."
+  - id: roadmap-review
+    name: Review outcomes and prioritize the next release
+    parent: release
+    milestone: true
+    after: [ hypercare, external-ready, pricing-decision ]
+    notes: "Consider broader replenishment, advanced optimization and self-service from evidence. Source: /Users/arnav/dev/second-brain-vault/notes/OODARIS Product Vault/02_Product_Modules/MFP/Commercialization/recommended-product-roadmap.md. Estimate; not a committed delivery date."

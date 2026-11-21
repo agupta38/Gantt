@@ -20,15 +20,15 @@ tasks:
   - { id: discovery, name: Discovery }
   - { id: kickoff, name: Kickoff workshop, parent: discovery, duration: 1d, progress: 100, assign: [ maya, omar ] }
   - { id: audit, name: Content audit, parent: discovery, after: kickoff, constraint: SNET 2026-10-31, assign: [ jules ] }
-  - { id: easy, name: easy, parent: audit, duration: 1d }
-  - { id: interviews, name: Stakeholder interviews, parent: discovery, duration: 3d, after: kickoff, constraint: SNET 2026-10-21, progress: 100, assign: [ maya ] }
-  - { id: brief, name: Project brief, parent: discovery, duration: 2d, after: [ interviews, audit ], progress: 50, assign: [ maya ] }
-  - { id: brief-ok, name: Brief signed off, parent: discovery, milestone: true, after: brief }
+  - { id: easy, name: easy, parent: audit }
+  - { id: interviews, name: Stakeholder interviews, parent: easy, duration: 3d, after: kickoff, constraint: SNET 2026-10-21, progress: 100, assign: [ maya ] }
+  - { id: brief, name: Project brief, parent: discovery, after: [ interviews, audit ], assign: [ maya ] }
+  - { id: brief-ok, name: Brief signed off, parent: brief, milestone: true }
 
   - { id: design, name: Design }
   - { id: ia, name: Information architecture, parent: design, duration: 3d, after: brief-ok, assign: [ maya ] }
   - { id: wireframes, name: Wireframes, parent: design, duration: 5d, after: ia, assign: [ maya ] }
-  - { id: visual, name: Visual design, parent: design, duration: 6d, after: wireframes, assign: [ maya ] }
+  - { id: visual, name: Visual design, parent: design, duration: 6d, after: [ wireframes, brief ], assign: [ maya ] }
   - { id: design-system, name: Design system, parent: design, duration: 4d, after: ia.SS+2d, assign: [ jules ] }
   - { id: design-ok, name: Design approved, parent: design, milestone: true, after: [ visual, design-system ] }
 
