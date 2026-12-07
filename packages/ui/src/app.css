@@ -426,3 +426,50 @@ html, body, #root { height: 100%; margin: 0; }
 .sg-filterChip:hover { background: var(--bg-hover); color: var(--text); }
 .sg-filterChip.is-active { background: var(--bg-selected); border-color: var(--border-strong); color: var(--text); }
 .sg-drawer-kicker .mono { text-transform: none; letter-spacing: 0; }
+
+/* Row controls stay in a narrow fixed column; no layout shift on hover. */
+.sg-row-actions { display: flex; align-items: center; justify-content: center; gap: 2px; height: 100%; }
+.sg-row-actions button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 26px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-3); }
+.sg-row-actions button:hover { background: var(--bg-hover); color: var(--text); }
+.sg-row-add { opacity: .45; }
+.wx-row:hover .sg-row-add, .wx-selected .sg-row-add, .sg-row-actions:focus-within .sg-row-add { opacity: 1; }
+.sg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sg button:disabled { opacity: .45; cursor: not-allowed; }
+.sg-new-task { white-space: nowrap; flex-shrink: 0; }
+.sg-new-task > span { font-size: 18px; line-height: 1; font-weight: 400; }
+@media (max-width: 1200px) { .sg-top .sg-meta { display: none; } .sg-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 50px; } }
+.sg-row-actions svg { pointer-events: none; }
+.sg-reordering, .sg-reordering * { cursor: grabbing !important; user-select: none; }
+.sg-top { overflow-x: auto; scrollbar-width: none; }
+.sg-top::-webkit-scrollbar { display: none; }
+.sg-top > * { flex-shrink: 0; }
+.sg-top .sg-project { flex-shrink: 1; }
+.sg-hints { white-space: nowrap; }
+@media (max-width: 1400px) { .sg-hints { display: none; } }
+@media (max-width: 700px) { .sg-brand span, .sg-sep { display: none; } .sg-project { max-width: 25vw; } .sg-legend { display: none; } }
+
+.sg .wx-row:has(.sg-row-actions) { cursor: grab; }
+
+/* Lifted table row: same columns and grab offset as the source. */
+.sg-drag-preview {
+  position: fixed; top: 0; left: 0; z-index: 100;
+  display: flex; box-sizing: border-box; overflow: hidden;
+  background: var(--bg-elev); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+  pointer-events: none; user-select: none; will-change: transform;
+}
+.sg-drag-preview > div {
+  flex: none; box-sizing: border-box; padding-right: 12px;
+  line-height: 32px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sg .wx-row.sg-drag-source { opacity: .3; }
+.sg-row-drop-line {
+  position: fixed; top: 0; left: 0; height: 3px; z-index: 101;
+  background: var(--accent); pointer-events: none;
+}
+.sg-row-drop-line::before {
+  content: ""; position: absolute; top: -3px; left: 0;
+  width: 7px; height: 7px; border: 1px solid var(--accent);
+  border-radius: 50%; background: var(--bg-elev);
+}

@@ -25,6 +25,8 @@ import { useLinkInteractions } from "./linking";
 import { Palette, type PaletteAction, type PaletteMode } from "./Palette";
 import { addDays, dateToMinute, dayDate, isoDay, linkDepType, structureKey, toRows, type Link, type Row } from "./rows";
 import { useFileState } from "./sync";
+import { RowActions } from "./RowActions";
+import { attachRowDrag } from "./rowDrag";
 
 type Theme = "dark" | "light";
 type Parsed = { ok: true; c: Committed } | { ok: false; diagnostics: Diagnostic[] };
@@ -91,6 +93,12 @@ export function App() {
   const [showCritical, setShowCritical] = useState(true);
   const [showSlack, setShowSlack] = useState(true);
   const [palette, setPalette] = useState<{ open: boolean; mode: PaletteMode }>({ open: false, mode: "commands" });
+  // undefined uses the keyboard selection; null explicitly creates a root task.
+  const addAnchor = useRef<string | null | undefined>(undefined);
+  const openNewTask = useCallback((anchor?: string | null) => {
+    addAnchor.current = anchor;
+    setPalette({ open: true, mode: "new-task" });
+  }, []);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [barsHost, setBarsHost] = useState<HTMLElement | null>(null);
@@ -220,7 +228,9 @@ export function App() {
     () => ({
       addTask: (name: string) =>
         applyEdit((e, cc) => {
-          const sel = selected();
+          const anchor = addAnchor.current;
+          const sel = anchor === undefined ? selected() : cc.project.tasks.find((t) => t.id === anchor);
+          if (anchor && !sel) throw new EditError("The task was removed; choose a new insertion point.");
           if (!sel) return e.add({ name, duration: "1d" });
           // Insert right after the selected task (and its subtasks), as its sibling.
           const sibs = siblings(cc, sel);
@@ -268,6 +278,23 @@ export function App() {
     }),
     [applyEdit],
   );
+
+  useEffect(() => {
+    if (!rootEl) return;
+    const detach = attachRowDrag(rootEl, {
+      tasks: () => cRef.current?.project.tasks ?? [],
+      select: (id) => { apiRef.current?.exec("select-task", { id, show: true }); },
+      move: (id, target, placement) => { void applyEdit((e) => { e.move(id, { [placement]: target }); return id; }); },
+    });
+    const add = (ev: Event) => openNewTask((ev as CustomEvent<string>).detail);
+    rootEl.addEventListener("sg-add-task", add);
+    return () => { detach(); rootEl.removeEventListener("sg-add-task", add); };
+  }, [rootEl, applyEdit, openNewTask]);
+
+  const gridColumns = useMemo(() => [
+    { id: "actions", header: "", width: 34, cell: RowActions, sort: false, resize: false },
+    ...columns,
+  ], []);
 
   // ---- SVAR: initial load, then patch changed rows (reload only when the tree changes) ----
   const [ganttData, setGanttData] = useState<{ tasks: Row[]; links: Link[] } | null>(null);
@@ -557,7 +584,7 @@ export function App() {
       if (sel && e.key.length === 1 && !/[\s]/.test(e.key) && !"ncsp1234".includes(e.key)) return void (e.preventDefault(), editCell(sel.id, e.key));
       if (e.key === "Tab" && selected()) return void (e.preventDefault(), e.shiftKey ? ops.outdent() : ops.indent());
       if ((e.key === "Delete" || e.key === "Backspace") && selected()) return void (e.preventDefault(), ops.remove());
-      if (e.key === "n") return void (e.preventDefault(), setPalette({ open: true, mode: "new-task" }));
+      if (e.key === "n") return void (e.preventDefault(), openNewTask());
       if (e.key >= "1" && e.key <= "4") return setZoom(Number(e.key) - 1);
       if (e.key === "c") return setShowCritical((v) => !v);
       if (e.key === "s") return setShowSlack((v) => !v);
@@ -565,12 +592,12 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [palette.open, pending, doAccept, doReject, history, ops, selectedId, problemsOpen, editCell, moveColumn, clearSelection]);
+  }, [palette.open, pending, doAccept, doReject, history, ops, selectedId, problemsOpen, editCell, moveColumn, clearSelection, openNewTask]);
 
   // ---- palette ----
   const actions: PaletteAction[] = useMemo(() => {
     const a: PaletteAction[] = [
-      { id: "new", group: "Tasks", label: "New task…", hint: "N", run: () => setTimeout(() => setPalette({ open: true, mode: "new-task" })) },
+      { id: "new", group: "Tasks", label: "New task…", hint: "N", run: () => setTimeout(() => openNewTask()) },
       { id: "indent", group: "Tasks", label: "Indent selected task", hint: "Tab", run: ops.indent },
       { id: "outdent", group: "Tasks", label: "Outdent selected task", hint: "⇧Tab", run: ops.outdent },
       { id: "up", group: "Tasks", label: "Move selected task up", hint: "⌥↑", run: () => ops.shift(-1) },
@@ -641,6 +668,9 @@ export function App() {
         ) : null}
         {!connected && state ? <span className="sg-pill is-warn">Reconnecting…</span> : null}
         <div className="sg-spacer" />
+        <button className="sg-btn primary sg-new-task" disabled={!c || !!errors.length || !connected} onClick={() => openNewTask(null)} title="Create a top-level task">
+          <span aria-hidden="true">+</span> New task
+        </button>
         {warnings.length ? (
           <button className="sg-chip" aria-expanded={problemsOpen} onClick={() => setProblemsOpen((o) => !o)}>
             <span className="sg-swatch is-warn" />
@@ -742,7 +772,7 @@ export function App() {
             </span>
           ) : (
             <span className="sg-hints">
-              <kbd>Enter</kbd> edit · <kbd>←→</kbd> column · <kbd>Tab</kbd> indent · drag a bar's dot to link · click an arrow to edit it
+              <kbd>Enter</kbd> edit · <kbd>←→</kbd> column · <kbd>Tab</kbd> indent · drag a row to reorder · drag a bar's dot to link · click an arrow to edit it
             </span>
           )}
         </div>
@@ -754,8 +784,8 @@ export function App() {
               init={init}
               tasks={ganttData.tasks}
               links={ganttData.links}
-              columns={columns as never}
-              gridWidth={540}
+              columns={gridColumns as never}
+              gridWidth={574}
               cellHeight={34}
               scaleHeight={30}
               zoom={zoomConfig}
@@ -770,7 +800,7 @@ export function App() {
         )}
         {ganttData && !ganttData.tasks.length ? (
           <div className="sg-empty">
-            No tasks yet. Press <kbd>N</kbd> to add one, or ask your agent.
+            No tasks yet. <button className="sg-btn primary" onClick={() => openNewTask(null)}>+ New task</button>
           </div>
         ) : null}
         <TodayLine api={apiRef.current} host={barsHost} tick={tick + zoom} />
