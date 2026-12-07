@@ -25,6 +25,8 @@ Start your own plan with `sgantt init "My project"`, then `sgantt add "Design" -
 
 ## Working in the UI
 
+- **Create tasks:** click **+ New task** in the toolbar for a top-level task, or the **+** beside a row to insert a sibling below it. Enter a name and press Enter; new tasks default to one working day. `N` also opens task creation after the selected row.
+- **Reorder:** drag a task row and drop above or below another row. Summary tasks carry their subtasks; the moved task adopts the target row’s parent. Press `Esc` to cancel. `⌥↑`/`⌥↓` move within a parent, and `Tab`/`⇧Tab` indent/outdent. All changes are validated and support undo (`⌘Z`/`Ctrl+Z`).
 - **Grid:** select a row, then `Enter`/`F2` to edit the cell, type to replace it, `←`/`→` to pick the column, `Esc` to cancel. `Tab`/`⇧Tab` indent/outdent, `⌥↑`/`⌥↓` move.
 - **Dependencies:** drag from a bar's start/end dot onto another bar (drop on the bar for its start, or on its dot). Click any arrow to change its type (`1`–`4`), lag (`L`), or remove it (`⌫`).
 - **Details drawer:** select a task to see *why* it starts when it does (driving predecessor, constraint, or project start), what it waits on, what it blocks, and how much it can slip. A dragged bar pins a "start no earlier than" date; **Remove pin** hands control back to dependencies.
